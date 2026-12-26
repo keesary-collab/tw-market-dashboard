@@ -1,0 +1,45 @@
+name: 更新台股多空分析儀
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+  schedule:
+    - cron: '0 6 * * 1-5'    # 台灣時間 14:00（台股收盤後）
+    - cron: '30 13 * * 1-5'  # 台灣時間 21:30（融資維持率公布後）
+    - cron: '0 22 * * 1-5'   # 台灣時間 次日 06:00（美股收盤後）
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安裝連線套件
+        run: python -m pip install --quiet requests certifi
+      - name: 抓取最新台美股數據並產出網頁
+        env:
+          TZ: Asia/Taipei
+        run: |
+          mkdir -p public
+          python src/app.py --export-html public/index.html --export-csv public/report.csv
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
